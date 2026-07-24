@@ -1,0 +1,35 @@
+export interface Vendor {
+  id: string;
+  companyName: string;
+  contactPerson: string;
+  address: string;
+  phone: string;
+  email?: string;
+  bin?: string;
+  tin?: string;
+}
+
+export interface DocumentItem {
+  id: string;
+  sl: number;
+  description: string;
+  qty: number;
+  unitPrice: number;
+  totalPrice: number;
+}
+
+export interface BaseDocument {
+  id: string;
+  docNumber: string;
+  date: string;
+  vendor: Vendor;
+  items: DocumentItem[];
+  grossTotal: number;
+  amountInWords: string;
+  terms: string[];
+  category: 'Television' | 'Shop' | 'Individuals & Others';
+  status: 'Draft' | 'Approved' | 'Printed';
+  type: 'Quotation' | 'Bill' | 'Challan';
+  createdAt: string;
+  updatedAt: string;
+}

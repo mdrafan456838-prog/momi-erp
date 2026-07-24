@@ -1,0 +1,20 @@
+import { get, set, del } from 'idb-keyval';
+
+export const DB_KEYS = {
+  VENDORS: 'vendors',
+  QUOTATIONS: 'quotations',
+  BILLS: 'bills',
+  CHALLANS: 'challans',
+} as const;
+
+export async function saveData(key: string, data: any) {
+  await set(key, data);
+}
+
+export async function getData(key: string) {
+  return await get(key);
+}
+
+export async function deleteData(key: string) {
+  await del(key);
+}

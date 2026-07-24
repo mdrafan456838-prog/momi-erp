@@ -1,0 +1,43 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Vendor } from '../types';
+
+interface Props {
+  vendors: Vendor[];
+  onSave: (vendor: Vendor) => void;
+}
+
+export default function VendorManager({ vendors, onSave }: Props) {
+  const [form, setForm] = useState<Partial<Vendor>>({});
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.companyName) return;
+    const vendor: Vendor = {
+      id: crypto.randomUUID(),
+      companyName: form.companyName,
+      contactPerson: form.contactPerson || '',
+      address: form.address || '',
+      phone: form.phone || '',
+    };
+    onSave(vendor);
+    setForm({});
+  };
+
+  return (
+    <div>
+      <h2 className="text-2xl mb-6">Vendor Management</h2>
+      <form onSubmit={handleSubmit} className="bg-zinc-900 p-6 rounded-2xl">
+        <input 
+          placeholder="Company Name" 
+          value={form.companyName || ''} 
+          onChange={e => setForm({...form, companyName: e.target.value})}
+          className="w-full p-3 mb-4 bg-zinc-800 rounded-xl"
+          required 
+        />
+        <button type="submit" className="bg-blue-600 px-6 py-3 rounded-xl">Save Vendor</button>
+      </form>
+    </div>
+  );
+}

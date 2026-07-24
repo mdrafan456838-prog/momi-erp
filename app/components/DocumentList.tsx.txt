@@ -1,0 +1,35 @@
+'use client';
+
+import React from 'react';
+import { BaseDocument } from '../types';
+import { Edit, Trash2 } from 'lucide-react';
+
+interface Props {
+  documents: BaseDocument[];
+  onSelect: (doc: BaseDocument) => void;
+  onDelete: (id: string, type: string) => void;
+}
+
+export default function DocumentList({ documents, onSelect, onDelete }: Props) {
+  return (
+    <div className="space-y-3">
+      {documents.length === 0 ? (
+        <p className="text-zinc-500">কোনো ডকুমেন্ট নেই। নতুন তৈরি করুন।</p>
+      ) : (
+        documents.map(doc => (
+          <div key={doc.id} className="bg-zinc-900 p-6 rounded-2xl flex justify-between">
+            <div>
+              <div className="font-mono">{doc.docNumber}</div>
+              <div>{doc.vendor.companyName}</div>
+              <div className="text-sm text-zinc-400">{doc.grossTotal.toLocaleString()} টাকা</div>
+            </div>
+            <div>
+              <button onClick={() => onSelect(doc)} className="mr-3">Edit</button>
+              <button onClick={() => onDelete(doc.id, doc.type)} className="text-red-500">Delete</button>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}

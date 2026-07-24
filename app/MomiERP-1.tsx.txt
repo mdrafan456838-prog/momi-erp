@@ -1,0 +1,320 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Plus, Printer } from 'lucide-react';
+import { LOGO_BASE64, HEADER_WORDMARK_BASE64, FOOTER_STRIP_BASE64 } from './momi-assets';
+
+export default function MomiERP() {
+  const [activeTab, setActiveTab] = useState<'quotation' | 'bill' | 'challan'>('quotation');
+  const [items, setItems] = useState([
+    { sl: 1, description: '', qty: 1, unitPrice: 0, total: 0 }
+  ]);
+  const [grossTotal, setGrossTotal] = useState(0);
+  const [customer, setCustomer] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [terms, setTerms] = useState('• Vat & AIT are not included.\n• Delivery within 5-7 weeks upon confirmation.\n• Validity 30 days.');
+
+  const addRow = () => {
+    setItems([...items, { sl: items.length + 1, description: '', qty: 1, unitPrice: 0, total: 0 }]);
+  };
+
+  const updateItem = (index: number, field: string, value: any) => {
+    const newItems = [...items];
+    newItems[index] = { ...newItems[index], [field]: value };
+    if (field === 'qty' || field === 'unitPrice') {
+      newItems[index].total = newItems[index].qty * newItems[index].unitPrice;
+    }
+    setItems(newItems);
+    const total = newItems.reduce((sum, item) => sum + item.total, 0);
+    setGrossTotal(total);
+  };
+
+  const numberToWords = (num: number) => {
+    if (num === 0) return 'ZERO TAKA ONLY';
+    return num.toLocaleString('en-IN') + ' TAKA ONLY';
+  };
+
+  // ---- Per-type, per-year auto-incrementing document number ----
+  const prefixMap: Record<string, string> = {
+    quotation: 'QUO',
+    bill: 'BILL',
+    challan: 'CH',
+  };
+
+  const getNextDocNumber = (type: 'quotation' | 'bill' | 'challan') => {
+    const year = new Date().getFullYear();
+    const storageKey = `momi_doc_counter_${type}_${year}`;
+    const current = parseInt(localStorage.getItem(storageKey) || '0', 10);
+    const next = current + 1;
+    localStorage.setItem(storageKey, next.toString());
+    const padded = next.toString().padStart(4, '0');
+    return `${prefixMap[type]}-${year}-${padded}`;
+  };
+
+  const generatePDF = async () => {
+    const { jsPDF } = await import('jspdf');
+    const autoTableModule = await import('jspdf-autotable');
+    const autoTable = autoTableModule.default;
+
+    const doc = new jsPDF('p', 'pt', 'a4');
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const docNumber = getNextDocNumber(activeTab);
+
+    // ---------- Reusable header + footer, redrawn on every page ----------
+    const drawHeaderFooter = () => {
+      // Faded background watermark (the round logo, very light)
+      const wmSize = 340;
+      doc.saveGraphicsState();
+      // @ts-ignore - GState exists at runtime even if types lag behind
+      doc.setGState(new (doc as any).GState({ opacity: 0.06 }));
+      doc.addImage(
+        LOGO_BASE64,
+        'PNG',
+        (pageWidth - wmSize) / 2,
+        (pageHeight - wmSize) / 2,
+        wmSize,
+        wmSize
+      );
+      doc.restoreGraphicsState();
+
+      // Small full-colour logo, top-left
+      doc.addImage(LOGO_BASE64, 'PNG', 40, 22, 60, 60);
+
+      // Stylised "MOMI Enterprise" wordmark, top-centre
+      const wmWordW = 220;
+      const wmWordH = wmWordW * (40 / 589);
+      doc.addImage(HEADER_WORDMARK_BASE64, 'PNG', (pageWidth - wmWordW) / 2, 20, wmWordW, wmWordH);
+
+      // Company name
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.setTextColor(20, 20, 20);
+      doc.text('MOMI ENTERPRISE', pageWidth / 2, 78, { align: 'center' });
+
+      // Tagline + address
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.text("IMPORTER & MANUFACTURER'S REPRESENTATIVE", pageWidth / 2, 92, { align: 'center' });
+      doc.text(
+        '83/A, BANGABANDHU NATIONAL STADIUM MARKET, DHAKA-1000, BANGLADESH',
+        pageWidth / 2,
+        104,
+        { align: 'center' }
+      );
+
+      // Blue divider bar
+      doc.setFillColor(0, 32, 96);
+      doc.rect(40, 112, pageWidth - 80, 2.5, 'F');
+
+      // Phone / email
+      doc.setFontSize(9);
+      doc.setTextColor(0, 32, 96);
+      doc.text('PHONE: +8802-223381343   |   E-mail: momin050365@gmail.com', pageWidth / 2, 124, {
+        align: 'center',
+      });
+
+      // ---- Footer: brand strip + label ----
+      const footerW = 260;
+      const footerH = footerW * (39 / 525);
+      doc.addImage(
+        FOOTER_STRIP_BASE64,
+        'PNG',
+        (pageWidth - footerW) / 2,
+        pageHeight - 55,
+        footerW,
+        footerH
+      );
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(60, 60, 60);
+      doc.text('BROADCAST EQUIPMENT', pageWidth / 2, pageHeight - 20, { align: 'center' });
+    };
+
+    drawHeaderFooter();
+
+    // ---- Document title (underlined) ----
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    doc.setTextColor(20, 20, 20);
+    const title = activeTab.toUpperCase();
+    const titleX = pageWidth - 60;
+    const titleY = 150;
+    doc.text(title, titleX, titleY, { align: 'right' });
+    const titleWidth = doc.getTextWidth(title);
+    doc.setLineWidth(1);
+    doc.line(titleX - titleWidth, titleY + 3, titleX, titleY + 3);
+
+    // ---- Doc number & date ----
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10.5);
+    doc.text(`No: ${docNumber}`, 40, 150);
+    doc.text(`Date: ${date}`, 40, 165);
+    doc.text('To,', 40, 188);
+    doc.text(customer || 'Customer Name & Address', 40, 202);
+
+    // ---- Items table ----
+    autoTable(doc, {
+      startY: 220,
+      head: [['SL', 'Description', 'Qty', 'Unit Price', 'Total Price']],
+      body: items.map((item) => [
+        item.sl.toString(),
+        item.description || '-',
+        item.qty.toString(),
+        item.unitPrice.toLocaleString(),
+        item.total.toLocaleString(),
+      ]),
+      theme: 'grid',
+      headStyles: { fillColor: [0, 32, 96], textColor: 255, fontStyle: 'bold' },
+      styles: { fontSize: 10, cellPadding: 6 },
+      columnStyles: {
+        0: { cellWidth: 40, halign: 'center' },
+        1: { cellWidth: 220 },
+        2: { cellWidth: 60, halign: 'center' },
+        3: { cellWidth: 100, halign: 'right' },
+        4: { cellWidth: 100, halign: 'right' },
+      },
+      margin: { left: 40, right: 40, top: 140, bottom: 70 },
+      didDrawPage: () => {
+        // redraw the letterhead + footer on every page the table spills onto
+        drawHeaderFooter();
+      },
+    });
+
+    let y = (doc as any).lastAutoTable.finalY + 25;
+    const bottomLimit = pageHeight - 90;
+
+    const ensureSpace = (needed: number) => {
+      if (y + needed > bottomLimit) {
+        doc.addPage();
+        drawHeaderFooter();
+        y = 140;
+      }
+    };
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    ensureSpace(20);
+    doc.text('Gross Total', 400, y);
+    doc.text(`${grossTotal.toLocaleString()}/-`, 535, y, { align: 'right' });
+
+    y += 22;
+    doc.setFont('helvetica', 'normal');
+    ensureSpace(20);
+    doc.text(`TOTAL (IN WORDS): ${numberToWords(grossTotal)}`, 40, y);
+
+    y += 28;
+    ensureSpace(20);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Terms & Conditions:', 40, y);
+    doc.setFont('helvetica', 'normal');
+    terms.split('\n').forEach((line, i) => {
+      ensureSpace(18);
+      doc.text(line, 50, y + 16 + i * 15);
+      y += 0;
+    });
+    y += 16 + terms.split('\n').length * 15 + 35;
+
+    ensureSpace(40);
+    doc.text('Thank You', 40, y);
+    doc.setFont('helvetica', 'bold');
+    doc.text('M. A. Momin', 40, y + 18);
+
+    doc.save(`${activeTab}_${docNumber}_${date}.pdf`);
+    alert(`PDF ডাউনলোড হয়েছে! (${docNumber})`);
+  };
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white p-8">
+      <div className="max-w-5xl mx-auto bg-white text-black p-10 rounded-3xl shadow-2xl">
+        <div className="flex justify-between items-start mb-10 border-b pb-6">
+          <div>
+            <h1 className="text-4xl font-bold">MOMI ENTERPRISE</h1>
+            <p className="text-sm text-gray-600">Importer & Manufacturer's Representative</p>
+          </div>
+          <div className="text-right">
+            <h2 className="text-3xl font-bold underline capitalize">{activeTab}</h2>
+            <p>Date: {date}</p>
+          </div>
+        </div>
+
+        <div className="mb-6 flex gap-3">
+          {(['quotation', 'bill', 'challan'] as const).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-5 py-2 rounded-xl capitalize font-medium ${
+                activeTab === tab ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        <div className="mb-8">
+          <label>To</label>
+          <input
+            type="text"
+            placeholder="Customer Name & Address"
+            value={customer}
+            onChange={(e) => setCustomer(e.target.value)}
+            className="w-full border p-4 rounded-xl mt-2"
+          />
+        </div>
+
+        <table className="w-full border-collapse mb-4">
+          <thead>
+            <tr className="bg-gray-100">
+              <th className="border p-3 text-left">SL</th>
+              <th className="border p-3 text-left">Description</th>
+              <th className="border p-3 text-center">Qty</th>
+              <th className="border p-3 text-right">Unit Price</th>
+              <th className="border p-3 text-right">Total Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item, index) => (
+              <tr key={index}>
+                <td className="border p-3">{item.sl}</td>
+                <td className="border p-3">
+                  <input type="text" className="w-full" onChange={(e) => updateItem(index, 'description', e.target.value)} />
+                </td>
+                <td className="border p-3 text-center">
+                  <input type="number" className="w-20 text-center" value={item.qty} onChange={(e) => updateItem(index, 'qty', parseFloat(e.target.value))} />
+                </td>
+                <td className="border p-3 text-right">
+                  <input type="number" className="w-28 text-right" value={item.unitPrice} onChange={(e) => updateItem(index, 'unitPrice', parseFloat(e.target.value))} />
+                </td>
+                <td className="border p-3 text-right font-medium">{item.total.toLocaleString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <button onClick={addRow} className="mb-8 text-blue-600 flex items-center gap-2">
+          <Plus size={18} /> Add Row
+        </button>
+
+        <div className="flex justify-end mb-8">
+          <div className="text-right">
+            <div className="text-2xl font-bold">Gross Total: ৳ {grossTotal.toLocaleString()}/-</div>
+          </div>
+        </div>
+
+        <div className="mb-8">
+          <label>Terms & Conditions (Edit করুন)</label>
+          <textarea
+            value={terms}
+            onChange={(e) => setTerms(e.target.value)}
+            className="w-full border p-4 rounded-xl h-32 mt-2"
+          />
+        </div>
+
+        <button onClick={generatePDF} className="bg-blue-600 text-white px-10 py-4 rounded-2xl flex items-center gap-3 text-lg">
+          <Printer size={24} /> Generate & Download {activeTab.toUpperCase()} PDF
+        </button>
+      </div>
+    </div>
+  );
+}

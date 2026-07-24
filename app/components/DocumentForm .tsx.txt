@@ -1,0 +1,146 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { BaseDocument, DocumentItem, Vendor } from '../types';
+import { Printer, Download, X } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import toast from 'react-hot-toast';
+
+interface Props {
+  type: 'Quotation' | 'Bill' | 'Challan';
+  onSave: (doc: BaseDocument) => void;
+  vendors: Vendor[];
+  initialDoc?: BaseDocument | null;
+  generateNumber: (type: string) => string;
+  numberToWords: (num: number) => string;
+  onClose: () => void;
+}
+
+export default function DocumentForm({ type, onSave, vendors, initialDoc, generateNumber, numberToWords, onClose }: Props) {
+  const [doc, setDoc] = useState<BaseDocument>(initialDoc || {
+    id: crypto.randomUUID(),
+    docNumber: generateNumber(type),
+    date: new Date().toISOString().split('T')[0],
+    vendor: { id: '', companyName: '', contactPerson: '', address: '', phone: '' },
+    items: [{ id: crypto.randomUUID(), sl: 1, description: '', qty: 1, unitPrice: 0, totalPrice: 0 }],
+    grossTotal: 0,
+    amountInWords: '',
+    terms: ['Vat & AIT are not included.', 'Delivery within 5-7 weeks upon confirmation.', 'Validity 30 days.'],
+    category: 'Television',
+    status: 'Draft',
+    type,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+
+  const [selectedVendorId, setSelectedVendorId] = useState('');
+
+  const addItem = () => {
+    const newItem: DocumentItem = {
+      id: crypto.randomUUID(),
+      sl: doc.items.length + 1,
+      description: '',
+      qty: 1,
+      unitPrice: 0,
+      totalPrice: 0,
+    };
+    setDoc({ ...doc, items: [...doc.items, newItem] });
+  };
+
+  const updateItem = (index: number, field: keyof DocumentItem, value: any) => {
+    const updatedItems = [...doc.items];
+    updatedItems[index] = { ...updatedItems[index], [field]: value };
+    if (field === 'qty' || field === 'unitPrice') {
+      updatedItems[index].totalPrice = updatedItems[index].qty * updatedItems[index].unitPrice;
+    }
+    const gross = updatedItems.reduce((sum, item) => sum + item.totalPrice, 0);
+    setDoc({
+      ...doc,
+      items: updatedItems,
+      grossTotal: gross,
+      amountInWords: numberToWords(gross),
+    });
+  };
+
+  const deleteItem = (index: number) => {
+    const updated = doc.items.filter((_, i) => i !== index).map((item, idx) => ({ ...item, sl: idx + 1 }));
+    const gross = updated.reduce((sum, item) => sum + item.totalPrice, 0);
+    setDoc({ ...doc, items: updated, grossTotal: gross, amountInWords: numberToWords(gross) });
+  };
+
+  const handleVendorSelect = (vid: string) => {
+    const vendor = vendors.find(v => v.id === vid);
+    if (vendor) {
+      setDoc({ ...doc, vendor });
+      setSelectedVendorId(vid);
+    }
+  };
+
+  const generatePDF = () => {
+    const pdf = new jsPDF('p', 'pt', 'a4');
+    pdf.setFontSize(18);
+    pdf.text('MOMI ENTERPRISE', 60, 60);
+    pdf.setFontSize(11);
+    pdf.text(type.toUpperCase(), 250, 120, { align: 'center' });
+
+    let y = 160;
+    pdf.text(`Date: ${doc.date}`, 400, y);
+    y += 30;
+    pdf.text(doc.vendor.companyName, 60, y);
+    y += 20;
+    pdf.text(doc.vendor.address, 60, y);
+
+    y += 40;
+    // Table header
+    pdf.text('SL', 60, y);
+    pdf.text('Description', 100, y);
+    pdf.text('Qty', 350, y);
+    pdf.text('Unit Price', 420, y);
+    pdf.text('Total', 500, y);
+
+    y += 20;
+    doc.items.forEach((item) => {
+      pdf.text(item.sl.toString(), 60, y);
+      pdf.text(item.description.substring(0, 40), 100, y);
+      pdf.text(item.qty.toString(), 350, y);
+      pdf.text(item.unitPrice.toLocaleString(), 420, y);
+      pdf.text(item.totalPrice.toLocaleString(), 500, y);
+      y += 25;
+    });
+
+    pdf.text(`Gross Total: ${doc.grossTotal.toLocaleString()}/-`, 400, y + 20);
+    pdf.text(`TOTAL (IN WORDS): ${doc.amountInWords}`, 60, y + 60);
+
+    pdf.save(`\( {type}_ \){doc.docNumber}.pdf`);
+    toast.success('PDF ডাউনলোড হয়েছে');
+  };
+
+  const handleSave = () => {
+    onSave({ ...doc, updatedAt: new Date().toISOString() });
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto bg-zinc-900 rounded-3xl p-8">
+      <h2 className="text-3xl font-semibold mb-6">{type} তৈরি করুন</h2>
+      
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 gap-6">
+          <div>
+            <label>Document No</label>
+            <input type="text" value={doc.docNumber} readOnly className="w-full bg-zinc-800 p-3 rounded-xl mt-1" />
+          </div>
+          <div>
+            <label>Date</label>
+            <input type="date" value={doc.date} onChange={(e) => setDoc({...doc, date: e.target.value})} className="w-full bg-zinc-800 p-3 rounded-xl mt-1" />
+          </div>
+        </div>
+
+        <button onClick={generatePDF} className="bg-blue-600 px-6 py-3 rounded-xl flex items-center gap-2">
+          <Printer /> PDF Export
+        </button>
+
+        <button onClick={handleSave} className="bg-green-600 px-8 py-3 rounded-xl">Save Document</button>
+      </div>
+    </div>
+  );
+}
