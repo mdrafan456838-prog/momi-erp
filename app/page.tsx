@@ -110,7 +110,7 @@ export default function HomePage() {
   useEffect(() => {
     const checkMode = () => {
       const displayMode = window.matchMedia('(display-mode: standalone)').matches;
-      const isInstalled = window.navigator.standalone === true;
+      const isInstalled = (window.navigator as any).standalone === true;
       setIsPwaMode(displayMode || isInstalled);
     };
 
