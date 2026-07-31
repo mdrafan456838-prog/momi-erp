@@ -229,11 +229,7 @@ export default function HomePage() {
       }
     }
 
-    if (parts.length === 0) {
-      return 'ZERO TAKA ONLY';
-    }
-
-    const formatted = parts.length > 1 ? `${parts.slice(0, -1).join(' ')} & ${parts[parts.length - 1]}` : parts[0];
+    const formatted = parts.join(' ').trim();
     return `${formatted} TAKA ONLY`;
   };
 
@@ -938,6 +934,7 @@ export default function HomePage() {
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-right">
                       <div className="text-sm text-slate-500">Gross total</div>
                       <div className="text-2xl font-semibold text-slate-900">৳ {grossTotal.toLocaleString()}</div>
+                      <div className="mt-2 text-sm text-slate-600">TOTAL (IN WORDS): {numberToWords(grossTotal)}</div>
                     </div>
                   </div>
                 )}
