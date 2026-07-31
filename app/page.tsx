@@ -306,7 +306,7 @@ export default function HomePage() {
       theme: 'grid',
       headStyles: { fillColor: [0, 32, 96], textColor: 255, fontStyle: 'bold' },
       styles: { fontSize: 10, cellPadding: 6 },
-      columnStyles,
+      columnStyles: columnStyles as any,
       margin: { left: 40, right: 40, top: withLetterhead ? 130 : 40, bottom: withLetterhead ? 70 : 40 },
       didDrawPage: () => {
         if (withLetterhead) drawHeaderFooter();
