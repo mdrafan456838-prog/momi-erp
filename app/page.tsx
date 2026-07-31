@@ -188,7 +188,53 @@ export default function HomePage() {
 
   const numberToWords = (num: number) => {
     if (num === 0) return 'ZERO TAKA ONLY';
-    return num.toLocaleString('en-IN') + ' TAKA ONLY';
+
+    const ones = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+    const teens = ['TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
+    const tens = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+
+    const convertBelowThousand = (value: number) => {
+      const words: string[] = [];
+      if (value >= 100) {
+        words.push(`${ones[Math.floor(value / 100)]} HUNDRED`);
+        value %= 100;
+      }
+      if (value >= 20) {
+        words.push(tens[Math.floor(value / 10)]);
+        if (value % 10 > 0) words.push(ones[value % 10]);
+      } else if (value >= 10) {
+        words.push(teens[value - 10]);
+      } else if (value > 0) {
+        words.push(ones[value]);
+      }
+      return words.join(' ').trim();
+    };
+
+    const groups = [
+      { value: 10000000, label: 'CRORE' },
+      { value: 100000, label: 'LAKH' },
+      { value: 1000, label: 'THOUSAND' },
+      { value: 1, label: '' },
+    ];
+
+    const parts: string[] = [];
+    let remainder = num;
+
+    for (const group of groups) {
+      const groupValue = Math.floor(remainder / group.value);
+      remainder %= group.value;
+      if (groupValue > 0) {
+        const text = convertBelowThousand(groupValue);
+        parts.push(group.label ? `${text} ${group.label}` : text);
+      }
+    }
+
+    if (parts.length === 0) {
+      return 'ZERO TAKA ONLY';
+    }
+
+    const formatted = parts.length > 1 ? `${parts.slice(0, -1).join(' ')} & ${parts[parts.length - 1]}` : parts[0];
+    return `${formatted} TAKA ONLY`;
   };
 
   const prefixMap: Record<DocType, string> = {
@@ -843,8 +889,9 @@ export default function HomePage() {
                     <textarea
                       value={customer}
                       onChange={(e) => setCustomer(e.target.value)}
-                      className="mt-2 h-24 w-full rounded-2xl border border-slate-200 bg-white p-3 text-sm outline-none"
+                      className="mt-2 min-h-[120px] w-full rounded-2xl border border-slate-200 bg-white p-3 text-sm outline-none"
                       placeholder="Customer name and address"
+                      rows={5}
                     />
                   </div>
                 </div>
@@ -865,7 +912,7 @@ export default function HomePage() {
                         <tr key={`${item.sl}-${index}`} className="bg-white text-sm text-slate-700">
                           <td className="border border-slate-200 p-3">{item.sl}</td>
                           <td className="border border-slate-200 p-3">
-                            <input type="text" className="w-full outline-none" value={item.description} onChange={(e) => updateItem(index, 'description', e.target.value)} />
+                            <textarea className="w-full resize-none outline-none" value={item.description} onChange={(e) => updateItem(index, 'description', e.target.value)} rows={2} />
                           </td>
                           <td className="border border-slate-200 p-3 text-center">
                             <input type="number" className="w-20 text-center outline-none" value={item.qty} onChange={(e) => updateItem(index, 'qty', e.target.value)} />
@@ -898,7 +945,12 @@ export default function HomePage() {
                 {!isChallan && (
                   <div className="mt-6">
                     <label className="text-sm font-semibold text-slate-700">Terms & conditions</label>
-                    <textarea value={terms} onChange={(e) => setTerms(e.target.value)} className="mt-2 h-28 w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none" />
+                    <textarea
+                      value={terms}
+                      onChange={(e) => setTerms(e.target.value)}
+                      className="mt-2 min-h-[140px] w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none"
+                      rows={5}
+                    />
                   </div>
                 )}
 
