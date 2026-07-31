@@ -229,7 +229,7 @@ export default function HomePage() {
       }
     }
 
-    const formatted = parts.join(' ').trim();
+    const formatted = parts.length > 1 ? `${parts.slice(0, -1).join(' ')} & ${parts[parts.length - 1]}` : parts[0];
     return `${formatted} TAKA ONLY`;
   };
 
